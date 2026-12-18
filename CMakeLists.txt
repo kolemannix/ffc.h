@@ -73,6 +73,13 @@ target_link_libraries(test_format_runner PRIVATE m)
 add_test(NAME test_format_runner COMMAND test_format_runner)
 endif()
 
+# No FFC_IMPL definition here: the test includes the plain header first.
+add_executable(test_include_runner test_src/test_include.c)
+target_include_directories(test_include_runner PRIVATE . test_src)
+target_link_libraries(test_include_runner PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:m>)
+
+add_test(NAME test_include_runner COMMAND test_include_runner)
+
 # Tests using src/ headers
 if(NOT WIN32)
 add_executable(test_runner_src test_src/test.c)
@@ -99,6 +106,12 @@ target_link_libraries(test_format_runner_src PRIVATE ffc_src m)
 
 add_test(NAME test_format_runner_src COMMAND test_format_runner_src)
 endif()
+
+add_executable(test_include_runner_src test_src/test_include.c)
+target_include_directories(test_include_runner_src PRIVATE test_src)
+target_link_libraries(test_include_runner_src PRIVATE ffc_src $<$<NOT:$<C_COMPILER_ID:MSVC>>:m>)
+
+add_test(NAME test_include_runner_src COMMAND test_include_runner_src)
 
 # Example
 add_executable(example example.c)

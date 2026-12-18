@@ -103,13 +103,6 @@
    authored by Daniel Lemire
 */
 
-#ifndef FFC_H
-#define FFC_H
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #ifndef FFC_API
 #define FFC_API
 
@@ -126,6 +119,10 @@ extern "C" {
 
 #include <stddef.h>
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* always_inline marker for internal static helpers.
  * common.h re-uses this same definition under an #ifndef guard. */
@@ -237,47 +234,8 @@ ffc_result ffc_parse_double(size_t len, const char *input, double *out);
  * `fast_float::chars_format::general` which allows both `fixed` and
  * `scientific`.
  */
-/* When included from a FFC_IMPL translation unit, the critical-path API
- * functions below are declared always_inline so calls in that same TU get the
- * parser specialized at the call site. In non-FFC_IMPL TUs the declarations
- * are plain extern.
- *
- * FFC_API_INLINE is the one place that knows how to spell this so that the
- * function is force-inlined in-TU while still being emitted as an external
- * symbol for callers in other TUs:
- *  - Clang honors always_inline without the `inline` keyword, in C and C++.
- *    Spelling it with `inline` would give the function inline linkage in C++
- *    and the symbol would not be emitted, breaking separate-TU callers.
- *  - GCC only honors always_inline on functions declared `inline`; in C99
- *    `extern inline` still yields an external definition. In C++ it would
- *    not, so the GCC branch is C-only.
- *  - Elsewhere the API is left out-of-line. */
-#if defined(__clang__)
-#  define FFC_API_INLINE __attribute__((always_inline))
-#elif defined(__GNUC__) && !defined(__cplusplus)
-#  define FFC_API_INLINE extern __attribute__((always_inline)) inline
-#else
-#  define FFC_API_INLINE
-#endif
-
-/* Double parsing is always inlined in the FFC_IMPL TU. */
-#ifdef FFC_IMPL
-#  define FFC_DOUBLE_IMPL_INLINE FFC_API_INLINE
-#else
-#  define FFC_DOUBLE_IMPL_INLINE
-#endif
-
-/* Float parsing is inlined only when FFC_ENABLE_FLOAT_INLINING is also
- * defined: it speeds up float parsing considerably but grows the caller and
- * has been measured to cost double parsing in the same TU a few percent. */
-#if defined(FFC_IMPL) && defined(FFC_ENABLE_FLOAT_INLINING)
-#  define FFC_FLOAT_IMPL_INLINE FFC_API_INLINE
-#else
-#  define FFC_FLOAT_IMPL_INLINE
-#endif
-
-FFC_DOUBLE_IMPL_INLINE ffc_result ffc_from_chars_double(const char *start, const char *end, double* out);
-FFC_DOUBLE_IMPL_INLINE ffc_result ffc_from_chars_double_options(const char *start, const char *end, double* out, ffc_parse_options options);
+ffc_result ffc_from_chars_double(const char *start, const char *end, double* out);
+ffc_result ffc_from_chars_double_options(const char *start, const char *end, double* out, ffc_parse_options options);
 
 /*
  * A simplified API; the result will be 0.0 on error, not uninitialized.
@@ -285,8 +243,8 @@ FFC_DOUBLE_IMPL_INLINE ffc_result ffc_from_chars_double_options(const char *star
  */
 float      ffc_parse_float_simple(size_t len, const char *s, ffc_outcome *outcome);
 ffc_result ffc_parse_float(size_t len, const char *s, float *out);
-FFC_FLOAT_IMPL_INLINE ffc_result ffc_from_chars_float(const char *start,  const char *end, float* out);
-FFC_FLOAT_IMPL_INLINE ffc_result ffc_from_chars_float_options(const char *start,  const char *end, float* out, ffc_parse_options options);
+ffc_result ffc_from_chars_float(const char *start,  const char *end, float* out);
+ffc_result ffc_from_chars_float_options(const char *start,  const char *end, float* out, ffc_parse_options options);
 
 
 
@@ -371,9 +329,35 @@ ffc_result ffc_parse_json_number(const char *start, const char *end, ffc_json_nu
  */
 size_t ffc_format_double_fixed(char *buf, size_t cap, double value, int places);
 
+#ifdef __cplusplus
+} /* extern "C" */
+#endif
+
 #endif // FFC_API
 
-#ifdef FFC_IMPL
+#if defined(FFC_IMPL) && !defined(FFC_IMPL_INCLUDED)
+#define FFC_IMPL_INCLUDED
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Force-inline the hot API functions in this TU; they stay exported. */
+#if defined(__clang__)
+#  define FFC_API_INLINE __attribute__((always_inline))
+#elif defined(__GNUC__) && !defined(__cplusplus)
+#  define FFC_API_INLINE extern __attribute__((always_inline)) inline
+#else
+#  define FFC_API_INLINE
+#endif
+
+#define FFC_DOUBLE_IMPL_INLINE FFC_API_INLINE
+
+#ifdef FFC_ENABLE_FLOAT_INLINING
+#  define FFC_FLOAT_IMPL_INLINE FFC_API_INLINE
+#else
+#  define FFC_FLOAT_IMPL_INLINE
+#endif
 
 #ifndef FFC_COMMON_H
 #define FFC_COMMON_H
@@ -3565,7 +3549,6 @@ ffc_result ffc_from_chars(char* first, char* last, ffc_parse_options options, ff
   return ffc_from_chars_advanced(pns, value, vk);
 }
 
-/* See FFC_API_INLINE in api.h: force-inlined in this TU, still exported. */
 FFC_DOUBLE_IMPL_INLINE ffc_result ffc_from_chars_double_options(const char *start, const char *end, double* out, ffc_parse_options options) {
   // It would be UB to directly use *out as our ffc_value, even though its the same layout
   ffc_value out_value = {0};
@@ -3788,11 +3771,9 @@ ffc_result ffc_parse_json_number(const char *start, const char *end,
 
 #undef FFC_POWERS_OF_5_NUMBER_OF_ENTRIES
 
-#endif /* FFC_IMPL */
-
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
 
-#endif /* FFC_H */
+#endif /* FFC_IMPL && !FFC_IMPL_INCLUDED */
 

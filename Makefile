@@ -30,12 +30,14 @@ out/test_runner: ffc.h test_src/test.c | out
 	gcc -xc -Wall -Wextra -Wpedantic ffc.h -fsyntax-only
 	clang $(CLANG_FLAGS) -I. -Itest_src test_src/test.c -o out/test_runner -lm
 
-test: out/test_runner out/test_int_runner out/test_format_runner test_linkage
+test: out/test_runner out/test_int_runner out/test_format_runner out/test_include_runner test_linkage
 	./out/test_runner
 	./out/test_int_runner
 	./out/test_format_runner
+	./out/test_include_runner
 
-# Separate-TU link check of the force-inlined API, in C99/C++17 combinations.
+# Separate-TU link check of the force-inlined API, in C99/C++17 combinations,
+# and a check that it is inlined in the FFC_IMPL TU.
 test_linkage: ffc.h test_src/test_linkage.py
 	python3 test_src/test_linkage.py
 
@@ -44,6 +46,9 @@ out/test_int_runner: ffc.h test_src/test_int.c | out
 
 out/test_format_runner: ffc.h test_src/test_format.c | out
 	clang $(CLANG_FLAGS) -I. -Itest_src test_src/test_format.c -o out/test_format_runner -lm
+
+out/test_include_runner: ffc.h test_src/test_include.c | out
+	clang $(CLANG_FLAGS) -I. -Itest_src test_src/test_include.c -o out/test_include_runner -lm
 
 
 # Supplemental test stuff

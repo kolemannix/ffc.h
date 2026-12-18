@@ -42,6 +42,10 @@ Define these before including `ffc.h` to control compilation:
   `ffc_from_chars_double_options` are force-inlined at their call sites (Clang
   in C and C++, GCC in C), so the parser is specialized there. The functions
   remain ordinary external symbols for every other translation unit.
+  It is fine if that translation unit has already included `ffc.h` without
+  `FFC_IMPL`, for example through one of your own headers: define `FFC_IMPL` and
+  include `ffc.h` again. The declarations and the implementation are each
+  included at most once.
 - `FFC_ENABLE_FLOAT_INLINING` — Define alongside `FFC_IMPL` to also force-inline
   `ffc_from_chars_float` and `ffc_from_chars_float_options` in that translation
   unit. Off by default: it speeds up float parsing (about 7–35% in the
