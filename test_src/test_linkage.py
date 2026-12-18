@@ -2,7 +2,9 @@
 """Check that the force-inlined API functions stay exported, and inlined.
 
 Builds the implementation and a caller as separate translation units, in every
-C99/C++17 combination, with float inlining both off and on, and links them.
+C99/C++17 combination, with float inlining both off and on, and links them. The
+implementation TU is built both ways: including ffc.h with FFC_IMPL only, and
+including it for declarations first and then again with FFC_IMPL.
 The caller takes the address of each API function so the test fails if the
 FFC_IMPL TU inlined the function and failed to emit an external symbol.
 
@@ -91,24 +93,25 @@ def main():
     with tempfile.TemporaryDirectory(prefix='ffc-linkage-') as directory:
         build = Path(directory)
         check_inlining(cc, build)
-        (build / 'implementation.c').write_text('#define FFC_IMPL\n#include "ffc.h"\n')
         (build / 'caller.c').write_text(CALLER)
-        for float_inlining in (False, True):
-            flags = ['-DFFC_ENABLE_FLOAT_INLINING'] if float_inlining else []
-            for impl, impl_std, impl_compiler in languages:
-                run([*impl_compiler, '-x', impl, '-std=' + impl_std, '-O3',
-                     '-Wall', *flags, '-I' + str(ROOT), '-c',
-                     str(build / 'implementation.c'), '-o', str(build / 'implementation.o')])
-                for caller, caller_std, caller_compiler in languages:
-                    run([*caller_compiler, '-x', caller, '-std=' + caller_std, '-O3',
+        for pattern, includes in INCLUDE_PATTERNS.items():
+            (build / 'implementation.c').write_text(includes)
+            for float_inlining in (False, True):
+                flags = ['-DFFC_ENABLE_FLOAT_INLINING'] if float_inlining else []
+                for impl, impl_std, impl_compiler in languages:
+                    run([*impl_compiler, '-x', impl, '-std=' + impl_std, '-O3',
                          '-Wall', *flags, '-I' + str(ROOT), '-c',
-                         str(build / 'caller.c'), '-o', str(build / 'caller.o')])
-                    executable = build / 'linked'
-                    run([*cxx, str(build / 'implementation.o'), str(build / 'caller.o'),
-                         '-lm', '-o', str(executable)])
-                    run([str(executable)])
-                    print(f'{" ".join(cc)}: float inlining={float_inlining}: '
-                          f'{impl} implementation / {caller} caller PASS', flush=True)
+                         str(build / 'implementation.c'), '-o', str(build / 'implementation.o')])
+                    for caller, caller_std, caller_compiler in languages:
+                        run([*caller_compiler, '-x', caller, '-std=' + caller_std, '-O3',
+                             '-Wall', *flags, '-I' + str(ROOT), '-c',
+                             str(build / 'caller.c'), '-o', str(build / 'caller.o')])
+                        executable = build / 'linked'
+                        run([*cxx, str(build / 'implementation.o'), str(build / 'caller.o'),
+                             '-lm', '-o', str(executable)])
+                        run([str(executable)])
+                        print(f'{" ".join(cc)}: {pattern}, float inlining={float_inlining}: '
+                              f'{impl} implementation / {caller} caller PASS', flush=True)
 
 
 if __name__ == '__main__':
