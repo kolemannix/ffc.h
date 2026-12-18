@@ -4,16 +4,31 @@
    authored by Daniel Lemire
 */
 
-#ifndef FFC_H
-#define FFC_H
-
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #include "api.h"
 
-#ifdef FFC_IMPL
+#if defined(FFC_IMPL) && !defined(FFC_IMPL_INCLUDED)
+#define FFC_IMPL_INCLUDED
+
+/* Force-inline the hot API functions in this TU; they stay exported. */
+#if defined(__clang__)
+#  define FFC_API_INLINE __attribute__((always_inline))
+#elif defined(__GNUC__) && !defined(__cplusplus)
+#  define FFC_API_INLINE extern __attribute__((always_inline)) inline
+#else
+#  define FFC_API_INLINE
+#endif
+
+#define FFC_DOUBLE_IMPL_INLINE FFC_API_INLINE
+
+#ifdef FFC_ENABLE_FLOAT_INLINING
+#  define FFC_FLOAT_IMPL_INLINE FFC_API_INLINE
+#else
+#  define FFC_FLOAT_IMPL_INLINE
+#endif
 
 #include "common.h"
 
@@ -384,7 +399,6 @@ ffc_result ffc_from_chars(char* first, char* last, ffc_parse_options options, ff
   return ffc_from_chars_advanced(pns, value, vk);
 }
 
-/* See FFC_API_INLINE in api.h: force-inlined in this TU, still exported. */
 FFC_DOUBLE_IMPL_INLINE ffc_result ffc_from_chars_double_options(const char *start, const char *end, double* out, ffc_parse_options options) {
   // It would be UB to directly use *out as our ffc_value, even though its the same layout
   ffc_value out_value = {0};
@@ -607,10 +621,8 @@ ffc_result ffc_parse_json_number(const char *start, const char *end,
 
 #undef FFC_POWERS_OF_5_NUMBER_OF_ENTRIES
 
-#endif /* FFC_IMPL */
+#endif /* FFC_IMPL && !FFC_IMPL_INCLUDED */
 
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
-
-#endif /* FFC_H */
