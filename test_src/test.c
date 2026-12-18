@@ -551,7 +551,7 @@ void double_json_mode(void) {
 }
 
 void json_number_unified(void) {
-  // valid ints (spanning 1..19 digits across 5/9/13/17-digit SWAR transitions)
+  // valid ints (spanning 1..19 digits, across the straight-line prefix and the 8-byte steps)
   struct int_case { const char *input; int64_t expected; };
   const struct int_case int_ok[] = {
     {"0",                     0},
@@ -572,6 +572,7 @@ void json_number_unified(void) {
     {"-9223372036854775807", INT64_MIN + 1},
     {"-9223372036854775808", INT64_MIN},
     {"9223372036854775807",  INT64_MAX},
+    {"1234567890}",          1234567890LL}, // trailing byte: 7 digits counted in one 8-byte step
   };
   for (size_t i = 0; i < sizeof(int_ok)/sizeof(*int_ok); i++) {
     ffc_json_number nr = {0};
