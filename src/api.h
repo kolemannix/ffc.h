@@ -15,6 +15,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* always_inline marker for internal static helpers.
  * common.h re-uses this same definition under an #ifndef guard. */
 #if defined(_MSC_VER)
@@ -219,5 +223,9 @@ ffc_result ffc_parse_json_number(const char *start, const char *end, ffc_json_nu
  * same output as printf("%.*f", places, f).
  */
 size_t ffc_format_double_fixed(char *buf, size_t cap, double value, int places);
+
+#ifdef __cplusplus
+} /* extern "C" */
+#endif
 
 #endif // FFC_API

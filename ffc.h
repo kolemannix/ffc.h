@@ -103,10 +103,6 @@
    authored by Daniel Lemire
 */
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #ifndef FFC_API
 #define FFC_API
 
@@ -123,6 +119,10 @@ extern "C" {
 
 #include <stddef.h>
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* always_inline marker for internal static helpers.
  * common.h re-uses this same definition under an #ifndef guard. */
@@ -329,10 +329,18 @@ ffc_result ffc_parse_json_number(const char *start, const char *end, ffc_json_nu
  */
 size_t ffc_format_double_fixed(char *buf, size_t cap, double value, int places);
 
+#ifdef __cplusplus
+} /* extern "C" */
+#endif
+
 #endif // FFC_API
 
 #if defined(FFC_IMPL) && !defined(FFC_IMPL_INCLUDED)
 #define FFC_IMPL_INCLUDED
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* Force-inline the hot API functions in this TU; they stay exported. */
 #if defined(__clang__)
@@ -3763,9 +3771,9 @@ ffc_result ffc_parse_json_number(const char *start, const char *end,
 
 #undef FFC_POWERS_OF_5_NUMBER_OF_ENTRIES
 
-#endif /* FFC_IMPL && !FFC_IMPL_INCLUDED */
-
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
+
+#endif /* FFC_IMPL && !FFC_IMPL_INCLUDED */
 

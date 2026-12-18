@@ -4,14 +4,14 @@
    authored by Daniel Lemire
 */
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #include "api.h"
 
 #if defined(FFC_IMPL) && !defined(FFC_IMPL_INCLUDED)
 #define FFC_IMPL_INCLUDED
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* Force-inline the hot API functions in this TU; they stay exported. */
 #if defined(__clang__)
@@ -621,8 +621,8 @@ ffc_result ffc_parse_json_number(const char *start, const char *end,
 
 #undef FFC_POWERS_OF_5_NUMBER_OF_ENTRIES
 
-#endif /* FFC_IMPL && !FFC_IMPL_INCLUDED */
-
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
+
+#endif /* FFC_IMPL && !FFC_IMPL_INCLUDED */

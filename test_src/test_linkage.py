@@ -58,9 +58,8 @@ INCLUDE_PATTERNS = {
     'implementation only': '#define FFC_IMPL\n#include "ffc.h"\n',
     'header then implementation': '#include "ffc.h"\n#define FFC_IMPL\n#include "ffc.h"\n',
 }
-# A call or tail call to a float-parsing API function, in x86 or ARM assembly.
 API_CALL_RE = re.compile(
-    r'^\s*(?:bl?|callq?|jmpq?)\s+_?(ffc_from_chars_(double|float)(?:_options)?)\b', re.MULTILINE)
+    r'^\s*[a-z][\w.]*\s[^#\n]*?\b_?(ffc_from_chars_(double|float)(?:_options)?)\b', re.MULTILINE)
 
 
 def run(cmd):
