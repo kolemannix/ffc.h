@@ -247,6 +247,71 @@ ffc_loop_parse_if_eight_digits(char const **p, char const *const pend,
   }
 }
 
+// Same as ffc_parse_eight_digits_unrolled_swar, but each byte already holds
+// the value of its digit (0..9) instead of its ASCII code. Zero bytes act as
+// leading zeros.
+ffc_internal ffc_inline uint32_t
+ffc_parse_eight_digit_values_swar(uint64_t val) {
+  uint64_t const mask = 0x000000FF000000FF;
+  uint64_t const mul1 = 0x000F424000000064; // 100 + (1000000ULL << 32)
+  uint64_t const mul2 = 0x0000271000000001; // 1 + (10000ULL << 32)
+  val = (val * 10) + (val >> 8); // val = (val * 2561) >> 8;
+  val = (((val & mask) * mul1) + (((val >> 16) & mask) * mul2)) >> 32;
+  return (uint32_t)val;
+}
+
+// x is non-zero and has only 0x80 bits set: index of its lowest marked byte.
+ffc_internal ffc_inline uint32_t
+ffc_first_marked_byte(uint64_t x) {
+#if defined(__GNUC__) || defined(__clang__)
+  return (uint32_t)__builtin_ctzll(x) >> 3;
+#else
+  return (uint32_t)((((x - 1) & 0x0101010101010101ULL) * 0x0101010101010101ULL) >> 56) - 1;
+#endif
+}
+
+// Consume a run of decimal digits into *i.
+// CONTRACT: pend - *p >= 8 and **p is a digit.
+//
+// Loads 8 bytes, marks the high bit of every byte that is not a digit, and
+// counts the digits before the first mark. Carries and borrows only move
+// upwards, so the bytes up to and including the first non-digit are marked
+// correctly, and that is all the count looks at. With 1 to 7 digits every
+// count runs the same instructions, so there is no loop whose trip count the
+// branch predictor has to guess, and no probe that can fail.
+// Prior work: fast_float PR 438, simdjson PR 3079.
+ffc_internal ffc_inline void
+ffc_parse_digits_counted(char const **p, char const *const pend, uint64_t *i) {
+  static const uint64_t small_powers_of_ten[8] = {
+      1ULL, 10ULL, 100ULL, 1000ULL, 10000ULL, 100000ULL, 1000000ULL, 10000000ULL};
+  for (;;) {
+    uint64_t const val = ffc_read8_to_u64(*p);
+    uint64_t const non_digits =
+        ((val + 0x4646464646464646) | (val - 0x3030303030303030)) & 0x8080808080808080;
+    if (non_digits != 0) {
+      uint32_t const n = ffc_first_marked_byte(non_digits); // 1..7
+      // The digit bytes are 0..9 after the subtraction; shifting them to the
+      // top discards the other bytes and shifts in leading zeros.
+      *i = (*i * small_powers_of_ten[n]) +
+           ffc_parse_eight_digit_values_swar((val - 0x3030303030303030) << (64 - 8 * n));
+      *p += n;
+      return;
+    }
+    *i = (*i * 100000000) + ffc_parse_eight_digits_unrolled_swar(val); // might overflow, handled later
+    *p += 8;
+    if ((*p == pend) || !ffc_is_integer(**p)) {
+      return;
+    }
+    if (pend - *p < 8) {
+      break;
+    }
+  }
+  do { // fewer than 8 bytes left
+    *i = FFC_DIGIT_ACC10(*i, **p - '0');
+    ++*p;
+  } while ((*p != pend) && ffc_is_integer(**p));
+}
+
 /* section end: read digits */
 
 /* section: parse */
@@ -324,9 +389,10 @@ ffc_parsed ffc_parse_number_string(
 
   uint64_t i = 0; // an unsigned int avoids signed overflows (which are bad)
 
-  // Integer scan: the first 5 digits are read straight-line, longer runs
-  // use 8/4-digit SWAR chunks before finishing the tail. The common 1-5
-  // digit case stays branch-light.
+  // Integer scan: the first 3 digits are read straight-line, which keeps the
+  // common short integer part of a float branch-light. Longer runs count their
+  // digits 8 bytes at a time when 8 bytes are available, and otherwise
+  // continue straight-line and then byte by byte.
   if ((p != pend) && ffc_is_integer(*p)) {
     i = (uint64_t)(*p++ - '0');
     if ((p != pend) && ffc_is_integer(*p)) {
@@ -334,13 +400,16 @@ ffc_parsed ffc_parse_number_string(
       if ((p != pend) && ffc_is_integer(*p)) {
         i = FFC_DIGIT_ACC10(i, *p++ - '0');
         if ((p != pend) && ffc_is_integer(*p)) {
-          i = FFC_DIGIT_ACC10(i, *p++ - '0');
-          if ((p != pend) && ffc_is_integer(*p)) {
+          if (pend - p >= 8) {
+            ffc_parse_digits_counted(&p, pend, &i);
+          } else {
             i = FFC_DIGIT_ACC10(i, *p++ - '0');
-            ffc_loop_parse_if_eight_digits(&p, pend, &i);
-            while ((p != pend) && ffc_is_integer(*p)) {
-              i = FFC_DIGIT_ACC10(i, *p - '0'); // might overflow, handled later
-              ++p;
+            if ((p != pend) && ffc_is_integer(*p)) {
+              i = FFC_DIGIT_ACC10(i, *p++ - '0');
+              while ((p != pend) && ffc_is_integer(*p)) {
+                i = FFC_DIGIT_ACC10(i, *p - '0'); // might overflow, handled later
+                ++p;
+              }
             }
           }
         }
