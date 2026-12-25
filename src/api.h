@@ -3,7 +3,7 @@
 
 /* Use decimal integers here. A leading zero would make the literal octal. */
 #define FFC_VERSION_YEAR  26
-#define FFC_VERSION_MONTH 9
+#define FFC_VERSION_MONTH 12
 #define FFC_VERSION_BUILD 1
 #define FFC_VERSION ((FFC_VERSION_YEAR << 16) | (FFC_VERSION_MONTH << 8) | (FFC_VERSION_BUILD))
 
