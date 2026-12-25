@@ -558,11 +558,21 @@ ffc_result ffc_parse_json_number(const char *start, const char *end,
 
   ffc_result r;
   if (is_integer) {
-    ffc_int_value v = {0};
-    r = ffc_parse_int_string(start, end, &v, FFC_INT_KIND_S64, opts, 10);
     out->kind = FFC_JSON_NUM_KIND_INT64;
-    if (r.outcome == FFC_OUTCOME_OK) {
-      out->value.i64 = v.s64;
+    r.ptr = pns.lastmatch;
+    if (pns.int_part_len <= 18) {
+      out->value.i64 = pns.negative ? -(int64_t)pns.mantissa : (int64_t)pns.mantissa;
+      r.outcome = FFC_OUTCOME_OK;
+    } else if (pns.int_part_len == 19) {
+      uint64_t max_mag = pns.negative ? 9223372036854775808ULL : 9223372036854775807ULL;
+      if (pns.mantissa <= max_mag) {
+        out->value.i64 = pns.negative ? (int64_t)(0ULL - pns.mantissa) : (int64_t)pns.mantissa;
+        r.outcome = FFC_OUTCOME_OK;
+      } else {
+        r.outcome = FFC_OUTCOME_OUT_OF_RANGE;
+      }
+    } else {
+      r.outcome = FFC_OUTCOME_OUT_OF_RANGE;
     }
   } else {
     ffc_value v = {0};

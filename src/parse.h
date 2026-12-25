@@ -325,7 +325,8 @@ ffc_parsed ffc_parse_number_string(
   uint64_t i = 0; // an unsigned int avoids signed overflows (which are bad)
 
   // Integer scan: the first 5 digits are read straight-line, longer runs
-  // continue in the while loop. The common 1-5 digit case stays branch-light.
+  // use 8/4-digit SWAR chunks before finishing the tail. The common 1-5
+  // digit case stays branch-light.
   if ((p != pend) && ffc_is_integer(*p)) {
     i = (uint64_t)(*p++ - '0');
     if ((p != pend) && ffc_is_integer(*p)) {
@@ -336,6 +337,7 @@ ffc_parsed ffc_parse_number_string(
           i = FFC_DIGIT_ACC10(i, *p++ - '0');
           if ((p != pend) && ffc_is_integer(*p)) {
             i = FFC_DIGIT_ACC10(i, *p++ - '0');
+            ffc_loop_parse_if_eight_digits(&p, pend, &i);
             while ((p != pend) && ffc_is_integer(*p)) {
               i = FFC_DIGIT_ACC10(i, *p - '0'); // might overflow, handled later
               ++p;

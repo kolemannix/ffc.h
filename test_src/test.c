@@ -551,15 +551,25 @@ void double_json_mode(void) {
 }
 
 void json_number_unified(void) {
-  // valid ints
+  // valid ints (spanning 1..19 digits across 5/9/13/17-digit SWAR transitions)
   struct int_case { const char *input; int64_t expected; };
   const struct int_case int_ok[] = {
-    {"0",                    0},
-    {"-0",                   0},
-    {"1",                    1},
-    {"-1",                  -1},
-    {"123",                123},
-    {"12345678901234567",  12345678901234567LL},
+    {"0",                     0},
+    {"-0",                    0},
+    {"1",                     1},
+    {"-1",                   -1},
+    {"123",                 123},
+    {"12345",             12345},
+    {"123456",           123456},
+    {"123456789",     123456789LL},
+    {"123456789012",  123456789012LL},
+    {"1234567890123", 1234567890123LL},
+    {"12345678901234567",   12345678901234567LL},
+    {"999999999999999999",   999999999999999999LL},
+    {"-999999999999999999", -999999999999999999LL},
+    {"1000000000000000000",  1000000000000000000LL},
+    {"-1000000000000000000", -1000000000000000000LL},
+    {"-9223372036854775807", INT64_MIN + 1},
     {"-9223372036854775808", INT64_MIN},
     {"9223372036854775807",  INT64_MAX},
   };
@@ -630,13 +640,25 @@ void json_number_unified(void) {
   }
 
   // out of range outcomes with large int and double
-  {
-    const char *input = "99999999999999999999999999";
+  const struct { const char *input; size_t expected_consumed; } oor_ints[] = {
+    {"9223372036854775808",        19}, // INT64_MAX + 1 (19 digits)
+    {"-9223372036854775809",       20}, // INT64_MIN - 1 (19 digits)
+    {"9999999999999999999",        19}, // max 19-digit int
+    {"10000000000000000000",       20}, // min 20-digit int
+    {"-10000000000000000000",      21},
+    {"18446744073709551616",       20}, // 2^64 (wraps u64 to 0)
+    {"9223372036854775808}",       19}, // trailing delimiter on 19-digit OOR
+    {"99999999999999999999999999}", 26}, // trailing delimiter on 20+ digit OOR
+  };
+  for (size_t i = 0; i < sizeof(oor_ints)/sizeof(*oor_ints); i++) {
+    const char *input = oor_ints[i].input;
     ffc_json_number nr = {0};
     ffc_result r = ffc_parse_json_number(input, input + strlen(input), &nr);
-    if (r.outcome != FFC_OUTCOME_OUT_OF_RANGE || nr.kind != FFC_JSON_NUM_KIND_INT64) {
-      printf("\nFAIL json_number_unified big int \"%s\": outcome=%s kind=%d\n",
-             input, get_outcome_name(r.outcome), (int)nr.kind);
+    if (r.outcome != FFC_OUTCOME_OUT_OF_RANGE
+        || nr.kind != FFC_JSON_NUM_KIND_INT64
+        || (size_t)(r.ptr - input) != oor_ints[i].expected_consumed) {
+      printf("\nFAIL json_number_unified big int \"%s\": outcome=%s kind=%d off=%ld\n",
+             input, get_outcome_name(r.outcome), (int)nr.kind, (long)(r.ptr - input));
       FAILS += 1;
     }
   }
