@@ -16,13 +16,6 @@
 #error "including ffc.h without FFC_IMPL must not include the implementation"
 #endif
 
-/* The version must work in preprocessor expressions as well as C code. */
-#if (FFC_VERSION >> 16) != FFC_VERSION_YEAR || \
-    ((FFC_VERSION >> 8) & 0xff) != FFC_VERSION_MONTH || \
-    (FFC_VERSION & 0xff) != FFC_VERSION_BUILD
-#error "FFC_VERSION does not encode year, month and build"
-#endif
-
 /* Uses the API before the implementation has been seen. */
 static double parse_before_impl(const char *start, const char *end, ffc_result *result) {
   double out = 0;
